@@ -3,10 +3,11 @@ import { useState, useEffect } from 'react';
 import { Menu, X, Sparkles } from 'lucide-react';
 
 const navItems = [
-  { label: 'Fonctionnalités', href: '#fonctionnalites' },
-  { label: 'À propos', href: '#apropos' },
-  { label: 'Contact', href: '#contact' },
+  { label: 'Fonctionnalités', href: '/#fonctionnalites' },
+  { label: 'À propos', href: '/#apropos' },
+  { label: 'Contact', href: '/#contact' },
 ];
+
 
 export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -19,15 +20,48 @@ export default function Header() {
     email: '',
     domain: '',
     description: '',
+    universiteId: '',
   });
+
+  const [universities, setUniversities] = useState([
+    { id: 1, nom: 'Université de Conakry (UC)' },
+    { id: 100, nom: 'UNC - Université Gamal Abdel Nasser de Conakry' }
+  ]);
+  const [availableDomains, setAvailableDomains] = useState([
+    'Informatique / IT', 'Banque & Finance', 'Santé', 'Éducation', 'Marketing'
+  ]);
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
+
+    // Fetch universities
+    fetch('http://localhost:5000/api/universites/partenariat/all')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.data.length > 0) {
+          setUniversities(data.data);
+        }
+      })
+      .catch(err => console.error('Erreur fetch univ:', err));
+
+    // Fetch domains
+    fetch('http://localhost:5000/api/universites/partenariat/domaines')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.data.length > 0) {
+          const uniqueDomains = [...new Set(data.data.map(d => d.nom))].sort();
+          setAvailableDomains(uniqueDomains);
+        }
+      })
+      .catch(err => console.error('Erreur fetch domains:', err));
+
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
@@ -36,14 +70,43 @@ export default function Header() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handlePartnerSubmit = (e) => {
+  const handlePartnerSubmit = async (e) => {
     e.preventDefault();
-    console.log('Demande partenaire envoyée :', formData);
+    if (!formData.universiteId) {
+      alert('Veuillez choisir une université.');
+      return;
+    }
 
-    alert('✅ Votre demande a été envoyée avec succès ! Nous vous contacterons très bientôt.');
-    setFormData({ name: '', email: '', domain: '', description: '' });
-    setPartnerModalOpen(false);
+    try {
+      const payload = {
+        ...formData,
+        universiteId: Number(formData.universiteId),
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        domain: formData.domain.trim(),
+        description: formData.description.trim(),
+      };
+
+      const response = await fetch('http://localhost:5000/api/universites/partenariat/demande', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        alert('✅ Votre demande a été envoyée avec succès ! Nous vous contacterons très bientôt.');
+        setFormData({ name: '', email: '', domain: '', description: '', universiteId: '' });
+        setPartnerModalOpen(false);
+      } else {
+        alert('Erreur: ' + data.message);
+      }
+    } catch (err) {
+      console.error('Erreur submit:', err);
+      alert('Une erreur est survenue lors de l\'envoi.');
+    }
   };
+
 
   return (
     <>
@@ -169,14 +232,14 @@ export default function Header() {
           onClick={() => setPartnerModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden"
+            className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header du modal */}
             <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-purple-50 to-violet-50">
               <div>
                 <h3 className="text-2xl font-bold text-gray-900">Devenir Partenaire</h3>
-                <p className="text-sm text-gray-600 mt-1">Rejoignez l'écosystème StageTrack</p>
+                <p className="text-sm text-gray-600 mt-1">Rejoignez l'écosystème StageTrack et collaborez avec nos institutions.</p>
               </div>
               <button
                 onClick={() => setPartnerModalOpen(false)}
@@ -187,11 +250,11 @@ export default function Header() {
             </div>
 
             {/* Formulaire */}
-            <form onSubmit={handlePartnerSubmit} className="p-8 space-y-6">
-              <div className="grid grid-cols-1 gap-6">
+            <form onSubmit={handlePartnerSubmit} className="p-8 space-y-6 max-h-[80vh] overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Nom complet
+                    Nom complet de l'entreprise
                   </label>
                   <input
                     name="name"
@@ -200,7 +263,7 @@ export default function Header() {
                     value={formData.name}
                     onChange={handleInputChange}
                     className="w-full px-5 py-3.5 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition"
-                    placeholder="Jean Dupont"
+                    placeholder="ex: Tech Solutions SARL"
                   />
                 </div>
 
@@ -221,33 +284,56 @@ export default function Header() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Domaine d'activité
+                    Choisir une université
                   </label>
-                  <input
-                    name="domain"
-                    type="text"
+                  <select
+                    name="universiteId"
                     required
-                    value={formData.domain}
+                    value={formData.universiteId}
                     onChange={handleInputChange}
-                    className="w-full px-5 py-3.5 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition"
-                    placeholder="Formation, Recrutement, EdTech, Agro..."
-                  />
+                    className="w-full px-5 py-3.5 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition bg-white"
+                  >
+                    <option value="">Sélectionnez une institution...</option>
+                    {universities.map(u => (
+                      <option key={u.id} value={u.id}>{u.nom}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Présentez votre entreprise
+                    Domaine d'activité
                   </label>
-                  <textarea
-                    name="description"
-                    rows={5}
+                  <select
+                    name="domain"
                     required
-                    value={formData.description}
+                    value={formData.domain}
                     onChange={handleInputChange}
-                    className="w-full px-5 py-3.5 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition resize-y"
-                    placeholder="Décrivez brièvement votre activité et ce que vous souhaitez apporter ou obtenir via un partenariat..."
-                  />
+                    className="w-full px-5 py-3.5 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition bg-white"
+                  >
+                    <option value="">Sélectionnez un domaine...</option>
+                    {availableDomains.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                    <option value="Autre">Autre</option>
+                  </select>
+
                 </div>
+              </div>
+
+              <div className="col-span-full">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Pourquoi souhaitez-vous devenir partenaire ?
+                </label>
+                <textarea
+                  name="description"
+                  rows={4}
+                  required
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  className="w-full px-5 py-3.5 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition resize-none"
+                  placeholder="Décrivez brièvement vos attentes et ce que vous proposez..."
+                />
               </div>
 
               {/* Boutons */}
@@ -270,6 +356,7 @@ export default function Header() {
           </div>
         </div>
       )}
+
     </>
   );
 }

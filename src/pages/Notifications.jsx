@@ -1,80 +1,105 @@
-// src/pages/Notifications.jsx
-import { Bell, CheckCircle, X, Clock, User, FileText } from 'lucide-react';
-import { useState } from 'react';
+import { Bell, CheckCircle, X, Clock, User, FileText, Loader2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
 import Footer from '../components/Footer';
+import { toast, Toaster } from 'react-hot-toast';
 
 export default function Notifications() {
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      type: 'candidature',
-      title: 'Nouvelle candidature reçue',
-      message: 'Marie Dupont a postulé pour le poste de Développeur Frontend React',
-      date: '2024-03-15 10:30',
-      read: false,
-      icon: User,
-    },
-    {
-      id: 2,
-      type: 'system',
-      title: 'Stage expiré',
-      message: 'Le stage "Community Manager" a expiré hier',
-      date: '2024-03-14 16:45',
-      read: false,
-      icon: Clock,
-    },
-    {
-      id: 3,
-      type: 'publication',
-      title: 'Publication approuvée',
-      message: 'Votre offre "Data Analyst" a été publiée avec succès',
-      date: '2024-03-13 09:15',
-      read: true,
-      icon: FileText,
-    },
-    {
-      id: 4,
-      type: 'candidature',
-      title: 'Candidature mise à jour',
-      message: 'Pierre Martin a mis à jour son CV pour le poste de Community Manager',
-      date: '2024-03-12 14:20',
-      read: true,
-      icon: User,
-    },
-  ]);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const token = localStorage.getItem('token');
 
-  const markAsRead = (id) => {
-    setNotifications(notifications.map(notif =>
-      notif.id === id ? { ...notif, read: true } : notif
-    ));
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await fetch('http://localhost:5000/api/notifications', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNotifications(data.data);
+      }
+    } catch (error) {
+      console.error('Erreur notifications:', error);
+      toast.error('Erreur de chargement');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const markAllAsRead = () => {
-    setNotifications(notifications.map(notif => ({ ...notif, read: true })));
+  const markAsRead = async (id) => {
+    try {
+      const res = await fetch(`http://localhost:5000/api/notifications/marquer-lu/${id}`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNotifications(notifications.map(n => n.id === id ? { ...n, statut: 'lu' } : n));
+        toast.success('Marquée comme lue');
+      }
+    } catch (error) {
+      toast.error('Erreur lors de la mise à jour');
+    }
   };
 
-  const deleteNotification = (id) => {
-    setNotifications(notifications.filter(notif => notif.id !== id));
+  const deleteNotification = async (id) => {
+    if (!window.confirm('Supprimer cette notification ?')) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/notifications/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNotifications(notifications.filter(n => n.id !== id));
+        toast.success('Notification supprimée');
+      }
+    } catch (error) {
+      toast.error('Erreur lors de la suppression');
+    }
   };
 
   const getTypeColor = (type) => {
     switch (type) {
-      case 'candidature':
-        return 'bg-blue-100 text-blue-800';
-      case 'system':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'publication':
-        return 'bg-green-100 text-green-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      case 'candidature': return 'bg-blue-100 text-blue-800';
+      case 'partenariat': return 'bg-purple-100 text-purple-800';
+      case 'offre': return 'bg-green-100 text-green-800';
+      case 'alerte': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
     }
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const getIcon = (type) => {
+    switch (type) {
+      case 'candidature': return User;
+      case 'partenariat': return FileText;
+      case 'offre': return Clock;
+      default: return Bell;
+    }
+  };
+
+  const unreadCount = notifications.filter(n => n.statut === 'non_lu').length;
+  const todayCount = notifications.filter(n => {
+    const d = new Date(n.created_at).toLocaleDateString();
+    return d === new Date().toLocaleDateString();
+  }).length;
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
+        <Loader2 className="w-12 h-12 animate-spin text-indigo-600" />
+        <p className="text-gray-500 font-bold">Chargement des notifications...</p>
+      </div>
+    );
+  }
 
   return (
     <>
+      <Toaster position="top-right" />
       <Sidebar />
 
       <main className="md:ml-64 pt-28 pb-12 px-6 lg:px-10">
@@ -92,15 +117,6 @@ export default function Notifications() {
                   }
                 </p>
               </div>
-              {unreadCount > 0 && (
-                <button
-                  onClick={markAllAsRead}
-                  className="flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors"
-                >
-                  <CheckCircle className="w-5 h-5" />
-                  Tout marquer comme lu
-                </button>
-              )}
             </div>
           </div>
 
@@ -130,9 +146,7 @@ export default function Notifications() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-gray-600 text-sm font-medium">Aujourd'hui</p>
-                  <h3 className="text-3xl font-bold text-green-600">
-                    {notifications.filter(n => n.date.startsWith('2024-03-15')).length}
-                  </h3>
+                  <h3 className="text-3xl font-bold text-green-600">{todayCount}</h3>
                 </div>
                 <CheckCircle className="w-10 h-10 text-green-600 opacity-20" />
               </div>
@@ -151,12 +165,13 @@ export default function Notifications() {
             <div className="divide-y divide-gray-200">
               {notifications.length > 0 ? (
                 notifications.map((notification) => {
-                  const Icon = notification.icon;
+                  const Icon = getIcon(notification.type);
+                  const isUnread = notification.statut === 'non_lu';
                   return (
                     <div
                       key={notification.id}
                       className={`p-6 hover:bg-gray-50 transition-colors ${
-                        !notification.read ? 'bg-blue-50/50 border-l-4 border-blue-500' : ''
+                        isUnread ? 'bg-blue-50/50 border-l-4 border-blue-500' : ''
                       }`}
                     >
                       <div className="flex items-start gap-4">
@@ -167,17 +182,19 @@ export default function Notifications() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
-                              <h4 className={`text-lg font-semibold ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
-                                {notification.title}
+                              <h4 className={`text-lg font-semibold ${isUnread ? 'text-gray-900' : 'text-gray-700'}`}>
+                                {notification.titre}
                               </h4>
-                              <p className={`mt-1 ${!notification.read ? 'text-gray-700' : 'text-gray-600'}`}>
+                              <p className={`mt-1 ${isUnread ? 'text-gray-700' : 'text-gray-600'}`}>
                                 {notification.message}
                               </p>
-                              <p className="text-sm text-gray-500 mt-2">{notification.date}</p>
+                              <p className="text-sm text-gray-500 mt-2">
+                                {new Date(notification.created_at).toLocaleString('fr-FR')}
+                              </p>
                             </div>
 
                             <div className="flex items-center gap-2">
-                              {!notification.read && (
+                              {isUnread && (
                                 <button
                                   onClick={() => markAsRead(notification.id)}
                                   className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"

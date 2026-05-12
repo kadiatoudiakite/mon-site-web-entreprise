@@ -78,7 +78,8 @@ function Home() {
       </section>
 
       {/* Section "Pour qui ?" – Cartes modernisées */}
-      <section className="py-24 bg-gradient-to-b from-zinc-50 to-white">
+      <section id="fonctionnalites" className="py-24 bg-gradient-to-b from-zinc-50 to-white">
+
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16">
             <h2 className="text-5xl font-bold text-gray-900 mb-4">
@@ -151,7 +152,8 @@ function Home() {
       </section>
 
       {/* Section Pourquoi StageTrack ? */}
-      <section className="py-20 bg-indigo-50">
+      <section id="apropos" className="py-20 bg-indigo-50">
+
         <div className="max-w-6xl mx-auto px-6 text-center">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
             Pourquoi choisir StageTrack ?
@@ -178,7 +180,8 @@ function Home() {
       </section>
 
       {/* CTA Final */}
-      <section className="py-24 bg-gradient-to-br from-indigo-700 via-purple-700 to-violet-700 text-white">
+      <section id="contact" className="py-24 bg-gradient-to-br from-indigo-700 via-purple-700 to-violet-700 text-white">
+
         <div className="max-w-4xl mx-auto px-6 text-center">
           <h2 className="text-5xl font-bold mb-6 leading-tight">
             Prêt à transformer ton parcours ou à recruter les meilleurs talents ?

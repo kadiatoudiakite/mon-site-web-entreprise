@@ -16,6 +16,11 @@ export default function Candidatures() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCand, setSelectedCand] = useState(null);
+  const [decisionForm, setDecisionForm] = useState(null); // 'Acceptée' or 'Refusée'
+  const [decisionData, setDecisionData] = useState({ date_entretien: '', commentaire: '' });
+
+
+
 
   const API_URL = `${API_BASE}/api/entreprises/candidatures`;
   const token = localStorage.getItem('token');
@@ -46,7 +51,14 @@ export default function Candidatures() {
 
   const openDetails = async (cand) => {
     setSelectedCand(cand);
+    setDecisionForm(null);
+    setDecisionData({ date_entretien: '', commentaire: '' });
+
+
+
+    
     if (cand.statut === 'En attente') {
+
       try {
         const res = await fetch(`${API_URL}/marquer-vue/${cand.id}`, {
           method: 'PUT',
@@ -69,7 +81,15 @@ export default function Candidatures() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ statut: nouveauStatut })
+        body: JSON.stringify({ 
+          statut: nouveauStatut,
+          commentaire: decisionData.commentaire,
+          date_entretien: nouveauStatut === 'Acceptée' ? decisionData.date_entretien : null
+        })
+
+
+
+
       });
       const data = await response.json();
       if (data.success) {
@@ -77,9 +97,19 @@ export default function Candidatures() {
           cand.id === id ? { ...cand, statut: nouveauStatut } : cand
         ));
         if (selectedCand?.id === id) {
-          setSelectedCand({ ...selectedCand, statut: nouveauStatut });
+          setSelectedCand({ 
+            ...selectedCand, 
+            statut: nouveauStatut,
+            commentaire_entreprise: decisionData.commentaire,
+            date_entretien: nouveauStatut === 'Acceptée' ? decisionData.date_entretien : null
+          });
         }
+
+        setDecisionForm(null);
         toast.success(`Candidature ${nouveauStatut}`, { id: loadingToast });
+
+
+
       }
     } catch (error) {
       toast.error("Erreur lors de la mise à jour", { id: loadingToast });
@@ -249,11 +279,16 @@ export default function Candidatures() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
                    <div className="lg:col-span-2 space-y-10">
                       <div>
-                        <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6 flex items-center gap-3"><MessageSquare className="w-4 h-4 text-blue-500" /> Lettre de motivation</h4>
+                        <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6 flex items-center gap-3"><MessageSquare className="w-4 h-4 text-blue-500" /> État de la candidature</h4>
                         <div className="bg-slate-50 rounded-[2rem] p-8 border border-slate-100">
-                          <p className="text-slate-600 leading-relaxed font-medium italic">"{selectedCand.lettre_motivation || "Aucune lettre de motivation fournie."}"</p>
+                          <p className="text-slate-600 leading-relaxed font-medium italic">
+                            {selectedCand.statut === 'En attente' 
+                              ? "Cette candidature est en cours d'examen. Vous pouvez consulter les documents joints pour prendre une décision." 
+                              : `La décision pour cette candidature est : ${selectedCand.statut}.`}
+                          </p>
                         </div>
                       </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                         <div className="bg-slate-50 rounded-3xl p-6 border border-slate-100">
                            <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Localisation</h5>
@@ -275,15 +310,94 @@ export default function Candidatures() {
                                <FileDown className="w-5 h-5" />
                             </a>
                           )}
+                          {selectedCand.lettre_motivation && selectedCand.lettre_motivation.length > 5 && (
+                            <a href={`${API_BASE}${selectedCand.lettre_motivation}`} target="_blank" className="flex items-center justify-between p-4 bg-emerald-50 border border-emerald-100 rounded-2xl hover:bg-emerald-600 hover:text-white transition-all group">
+                               <div className="flex items-center gap-3"><MessageSquare className="w-5 h-5 text-emerald-600 group-hover:text-white" /><span className="font-black text-sm uppercase tracking-tight">Lettre de Motivation</span></div>
+                               <FileDown className="w-5 h-5" />
+                            </a>
+                          )}
+
                         </div>
                       </div>
                       <div className="pt-8 border-t border-slate-100">
-                         <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6">Décision rapide</h4>
-                         <div className="grid grid-cols-2 gap-4">
-                            <button onClick={() => handleStatutChange(selectedCand.id, 'Acceptée')} className="py-4 bg-emerald-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-100">Accepter</button>
-                            <button onClick={() => handleStatutChange(selectedCand.id, 'Refusée')} className="py-4 bg-rose-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-rose-600 transition-all shadow-lg shadow-rose-100">Refuser</button>
-                         </div>
+                         <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6">
+                           {['Acceptée', 'Refusée'].includes(selectedCand.statut) ? 'Décision finale' : 'Décision rapide'}
+                         </h4>
+                         {['Acceptée', 'Refusée'].includes(selectedCand.statut) ? (
+                           <div className="space-y-4">
+                              <div className={`p-4 rounded-2xl border flex items-center gap-3 ${selectedCand.statut === 'Acceptée' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-rose-50 border-rose-100 text-rose-700'}`}>
+                                {selectedCand.statut === 'Acceptée' ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
+                                <span className="font-black text-xs uppercase tracking-widest">Candidature {selectedCand.statut}</span>
+                              </div>
+                              {selectedCand.commentaire_entreprise && (
+                                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                   <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Commentaire entreprise</h5>
+                                   <p className="text-slate-600 text-xs font-medium italic">"{selectedCand.commentaire_entreprise}"</p>
+                                </div>
+                              )}
+                              {selectedCand.statut === 'Acceptée' && selectedCand.date_entretien && (
+                                <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100 text-blue-700">
+                                   <h5 className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1">Date d'entretien</h5>
+                                   <p className="font-bold text-sm">{new Date(selectedCand.date_entretien).toLocaleDateString()}</p>
+                                </div>
+                              )}
+
+                           </div>
+                         ) : decisionForm ? (
+                           <div className="bg-slate-50 rounded-3xl p-6 border-2 border-slate-200 animate-in slide-in-from-top-4 duration-300">
+                              <h4 className={`text-sm font-black uppercase tracking-tight mb-4 flex items-center gap-2 ${decisionForm === 'Acceptée' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                {decisionForm === 'Acceptée' ? <CheckCircle className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                                Finaliser la décision : {decisionForm}
+                              </h4>
+                              
+                              <div className="space-y-4">
+                                 {decisionForm === 'Acceptée' && (
+                                    <div>
+                                       <label className="text-[10px] font-black text-slate-400 uppercase ml-2">Date d'entretien prévue</label>
+                                       <input 
+                                          type="date" 
+                                          className="w-full mt-1 p-3 rounded-xl border border-slate-200 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                                          onChange={(e) => setDecisionData({...decisionData, date_entretien: e.target.value})}
+                                       />
+                                    </div>
+                                 )}
+
+                                 <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase ml-2">Commentaire / Justification</label>
+                                    <textarea 
+                                       className="w-full mt-1 p-3 rounded-xl border border-slate-200 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none min-h-[100px]"
+                                       placeholder={decisionForm === 'Acceptée' ? "Un petit mot pour le futur stagiaire..." : "Expliquez brièvement les raisons du refus..."}
+                                       onChange={(e) => setDecisionData({...decisionData, commentaire: e.target.value})}
+                                    />
+                                 </div>
+                              </div>
+
+                              <div className="flex gap-2 mt-6">
+                                 <button 
+                                    onClick={() => handleStatutChange(selectedCand.id, decisionForm)}
+                                    className={`flex-1 py-3 text-white rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-lg ${decisionForm === 'Acceptée' ? 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-100' : 'bg-rose-500 hover:bg-rose-600 shadow-rose-100'}`}
+                                 >
+                                    Envoyer la décision
+                                 </button>
+                                 <button 
+                                    onClick={() => setDecisionForm(null)}
+                                    className="px-4 py-3 bg-white text-slate-400 rounded-xl font-black text-xs uppercase border border-slate-200 hover:bg-slate-50"
+                                 >
+                                    Annuler
+                                 </button>
+                              </div>
+                           </div>
+                         ) : (
+                           <div className="grid grid-cols-2 gap-4">
+                              <button onClick={() => setDecisionForm('Acceptée')} className="py-4 bg-emerald-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-100">Accepter</button>
+                              <button onClick={() => setDecisionForm('Refusée')} className="py-4 bg-rose-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-rose-600 transition-all shadow-lg shadow-rose-100">Refuser</button>
+                           </div>
+                         )}
+
+
+
                       </div>
+
                    </div>
                 </div>
              </div>

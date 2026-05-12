@@ -17,6 +17,7 @@ import Messagerie from './pages/messagerie';
 import Profil from './pages/Profil';
 import Service from './pages/Service';
 import Contact from './pages/Contact';
+import PublicationDetail from './pages/PublicationDetail';
 
 function App() {
   return (
@@ -39,6 +40,7 @@ function App() {
         <Route path="/dashboard/service"      element={<Service />} />
         <Route path="/dashboard/contact"      element={<Contact />} />
         <Route path="/dashboard/entreprise/create" element={<CreateEntreprisePage />} />
+        <Route path="/dashboard/publication/:id" element={<PublicationDetail />} />
          
         {/* Route 404 optionnelle (à la fin) */}
         <Route path="*" element={<div className="flex-grow flex items-center justify-center text-2xl text-gray-600">Page non trouvée (404)</div>} />
