@@ -7,24 +7,35 @@ import {
 export default function Sidebar() {
   const [isOpen, setIsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationCount, setNotificationCount] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const fetchUnreadCount = async () => {
+  const fetchUnreadCounts = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
     try {
-      const res = await fetch('http://localhost:5000/api/messagerie/unread-count', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json();
-      setUnreadCount(data.count || 0);
-    } catch (e) {}
+      const [msgRes, notifRes] = await Promise.all([
+        fetch('http://localhost:5000/api/messagerie/unread-count', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        fetch('http://localhost:5000/api/notifications/unread-count', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+      ]);
+
+      const msgData = await msgRes.json();
+      const notifData = await notifRes.json();
+      setUnreadCount(msgData.count || 0);
+      setNotificationCount(notifData.count || 0);
+    } catch (e) {
+      console.error('Erreur fetch unread counts:', e);
+    }
   };
 
   useEffect(() => {
-    fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 10000);
+    fetchUnreadCounts();
+    const interval = setInterval(fetchUnreadCounts, 10000);
     return () => clearInterval(interval);
   }, []);
 
@@ -34,7 +45,8 @@ export default function Sidebar() {
     { label: 'Candidatures', icon: Users, href: '/dashboard/candidatures' },
     { label: 'Stagiaires', icon: UserCheck, href: '/dashboard/stagiaires' },
     { label: 'Analyse', icon: BarChart3, href: '/dashboard/analyse' },
-    { label: 'Notifications', icon: Bell, href: '/dashboard/notifications', hasNotification: true },
+    { label: 'Rapports', icon: FileText, href: '/dashboard/rapports' },
+    { label: 'Notifications', icon: Bell, href: '/dashboard/notifications', count: notificationCount, hasNotification: true },
     { label: 'Messagerie', icon: MessageSquare, href: '/dashboard/messagerie', count: unreadCount },
     { label: 'Profil', icon: User, href: '/dashboard/profil' },
     { label: 'Service', icon: Wrench, href: '/dashboard/service' },

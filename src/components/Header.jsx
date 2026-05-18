@@ -78,6 +78,7 @@ export default function Header() {
     }
 
     try {
+      const token = localStorage.getItem('token');
       const payload = {
         ...formData,
         universiteId: Number(formData.universiteId),
@@ -87,9 +88,14 @@ export default function Header() {
         description: formData.description.trim(),
       };
 
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
       const response = await fetch('http://localhost:5000/api/universites/partenariat/demande', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(payload),
       });
 
