@@ -13,7 +13,7 @@ import Profil from './pages/Profil';
 import Service from './pages/Service';
 import Contact from './pages/Contact';
 import CreateEntreprisePage from './pages/CreateEntreprisePage';
-import PublicationDetail from './pages/PublicationDetail';
+
 import RapportsEntreprise from './pages/RapportsEntreprise';
 
 function App() {
@@ -38,7 +38,7 @@ function App() {
         <Route path="/dashboard/service" element={<Service />} />
         <Route path="/dashboard/contact" element={<Contact />} />
         <Route path="/dashboard/entreprise/create" element={<CreateEntreprisePage />} />
-        <Route path="/dashboard/publication/:id" element={<PublicationDetail />} />
+
         <Route path="/dashboard/rapports" element={<RapportsEntreprise />} />
          
         {/* Route 404 */}

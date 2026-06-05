@@ -256,34 +256,43 @@ export default function RapportsEntreprise() {
                       <textarea 
                         value={commentaire}
                         onChange={(e) => setCommentaire(e.target.value)}
-                        className="w-full p-5 bg-gray-50 border-2 border-gray-50 rounded-2xl focus:border-indigo-600 outline-none transition-all h-32 font-medium text-sm"
-                        placeholder="Ajoutez vos commentaires pour le stagiaire..."
+                        disabled={selectedRapport.statut === 'valide'}
+                        className="w-full p-5 bg-gray-50 border-2 border-gray-50 rounded-2xl focus:border-indigo-600 outline-none transition-all h-32 font-medium text-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                        placeholder={selectedRapport.statut === 'valide' ? "Ce rapport a été validé. Les observations ne peuvent plus être modifiées." : "Ajoutez vos commentaires pour le stagiaire..."}
                       />
                     </div>
 
-                    <div className="flex flex-col gap-3 pt-4 border-t border-gray-100">
-                      <button 
-                        onClick={() => handleUpdateStatus(selectedRapport.id, 'valide')}
-                        className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black shadow-xl shadow-indigo-100 hover:scale-[1.02] active:scale-95 transition-all text-sm uppercase tracking-wider"
-                      >
-                        Valider le rapport
-                      </button>
-
-                      <div className="flex gap-3">
-                        <button 
-                          onClick={() => handleUpdateStatus(selectedRapport.id, 'corriger')}
-                          className="flex-1 py-3 bg-amber-50 text-amber-700 border border-amber-200 rounded-2xl font-black text-xs uppercase tracking-wider hover:bg-amber-100 transition-all"
-                        >
-                          À Corriger
-                        </button>
-                        <button 
-                          onClick={() => handleUpdateStatus(selectedRapport.id, 'rejete')}
-                          className="flex-1 py-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-2xl font-black text-xs uppercase tracking-wider hover:bg-rose-100 transition-all"
-                        >
-                          Rejeter
-                        </button>
+                    {selectedRapport.statut === 'valide' ? (
+                      <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-[2rem] text-center shadow-sm">
+                        <CheckCircleIcon className="h-8 w-8 text-emerald-600 mx-auto mb-2 animate-pulse" />
+                        <p className="text-emerald-800 font-black text-sm uppercase tracking-wider">Rapport Validé avec succès</p>
+                        <p className="text-emerald-600 text-xs mt-1.5 font-bold">Ce document a été évalué et validé. Aucune autre modification ou correction n'est autorisée.</p>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="flex flex-col gap-3 pt-4 border-t border-gray-100">
+                        <button 
+                          onClick={() => handleUpdateStatus(selectedRapport.id, 'valide')}
+                          className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black shadow-xl shadow-indigo-100 hover:scale-[1.02] active:scale-95 transition-all text-sm uppercase tracking-wider"
+                        >
+                          Valider le rapport
+                        </button>
+
+                        <div className="flex gap-3">
+                          <button 
+                            onClick={() => handleUpdateStatus(selectedRapport.id, 'corriger')}
+                            className="flex-1 py-3 bg-amber-50 text-amber-700 border border-amber-200 rounded-2xl font-black text-xs uppercase tracking-wider hover:bg-amber-100 transition-all"
+                          >
+                            À Corriger
+                          </button>
+                          <button 
+                            onClick={() => handleUpdateStatus(selectedRapport.id, 'rejete')}
+                            className="flex-1 py-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-2xl font-black text-xs uppercase tracking-wider hover:bg-rose-100 transition-all"
+                          >
+                            Rejeter
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (

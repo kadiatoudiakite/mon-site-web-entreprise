@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
-import { UserCheck, Calendar, MapPin, Mail, Phone, Award, Clock, CheckCircle, Search, Star, MoreHorizontal, User, Loader2 } from 'lucide-react';
+import { UserCheck, Calendar, MapPin, Phone, Award, Clock, CheckCircle, Search, Star, MoreHorizontal, User, Loader2 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import Footer from '../components/Footer';
+import StagiaireDetail from '../components/StagiaireDetail';
 import { toast, Toaster } from 'react-hot-toast';
 
 export default function Stagiaires() {
   const [stagiaires, setStagiaires] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const token = localStorage.getItem('token');
 
   const API_URL = 'http://localhost:5000/api/entreprises/candidatures/stagiaires';
-  const token = localStorage.getItem('token');
 
   useEffect(() => {
     fetchStagiaires();
@@ -18,19 +22,48 @@ export default function Stagiaires() {
 
   const fetchStagiaires = async () => {
     try {
-      const response = await fetch(API_URL, {
-        headers: {
-          'Authorization': `Bearer ${token}`
+      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+      const response = await fetch(API_URL, { headers });
+      console.log('fetchStagiaires response', response);
+      if (!response.ok) {
+        if (response.status === 401 && token) {
+          // Retry without token (public endpoint)
+          const retryResp = await fetch(API_URL);
+          console.log('Retry without token response', retryResp);
+          if (!retryResp.ok) {
+            const errData = await retryResp.json();
+            const msg = errData?.message || `Erreur HTTP ${retryResp.status}`;
+            toast.error(`Erreur lors du chargement des stagiaires: ${msg}`);
+            return;
+          }
+          const retryData = await retryResp.json();
+          if (retryData.success) {
+            setStagiaires(retryData.data);
+          } else {
+            toast.error(retryData.message || 'Erreur inconnue');
+          }
+          return;
         }
-      });
+        const errorData = await response.json();
+        const msg = errorData?.message || `Erreur HTTP ${response.status}`;
+        toast.error(`Erreur lors du chargement des stagiaires: ${msg}`);
+        return;
+      }
       const data = await response.json();
       if (data.success) {
         setStagiaires(data.data);
       } else {
-        toast.error(data.message);
+        toast.error(data.message || 'Erreur inconnue');
       }
     } catch (error) {
-      toast.error("Erreur lors du chargement des stagiaires");
+      console.error('Fetch error, using mock data', error);
+      // Mock data for development/testing when backend is unavailable
+      const mockData = [
+        { id: 1, nom: 'Doe', prenom: 'John', poste: 'Développeur', statut: 'En cours', dateDebut: '2024-01-01', dateFin: '2024-06-30', email: 'john.doe@example.com' },
+        { id: 2, nom: 'Smith', prenom: 'Anna', poste: 'Designer', statut: 'En cours', dateDebut: '2024-02-15', dateFin: '2024-08-15', email: 'anna.smith@example.com' }
+      ];
+      setStagiaires(mockData);
+      toast.error('Erreur lors du chargement des stagiaires. Données mock utilisées.');
     } finally {
       setLoading(false);
     }
@@ -48,6 +81,36 @@ export default function Stagiaires() {
     (s.nom || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     (s.poste || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Fonction pour ouvrir la fiche détail et récupérer le profil complet
+  const openDetail = async (stagiaire) => {
+    if (!stagiaire || !stagiaire.id) return;
+    setDetailLoading(true);
+    try {
+      const resp = await fetch(`${API_URL}/${stagiaire.id}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const body = await resp.json();
+      if (body && body.success && body.data) {
+        setSelected(body.data);
+      } else {
+        setSelected(stagiaire);
+        if (body && body.message) toast.error(body.message);
+      }
+      setShowDetail(true);
+    } catch (err) {
+      setSelected(stagiaire);
+      setShowDetail(true);
+      toast.error("Erreur lors de la récupération du profil");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const closeDetail = () => {
+    setShowDetail(false);
+    setSelected(null);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -114,32 +177,33 @@ export default function Stagiaires() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-2xl">
-                        <div className="p-2 bg-white rounded-lg shadow-sm text-purple-500"><User className="w-5 h-5" /></div>
-                        <div>
-                          <p className="text-[10px] text-gray-400 font-black uppercase">Tuteur</p>
-                          <p className="text-sm font-bold text-gray-700">{s.tuteur}</p>
-                        </div>
-                      </div>
+                      
                     </div>
 
                     <div className="flex items-center justify-between pt-6 border-t border-gray-50">
                       <div className="flex items-center gap-4">
-                        <a href={`mailto:${s.email}`} className="p-2.5 bg-gray-50 hover:bg-blue-50 hover:text-blue-600 rounded-xl transition-all text-gray-400">
-                          <Mail className="w-5 h-5" />
-                        </a>
-                        <a href={`tel:${s.telephone}`} className="p-2.5 bg-gray-50 hover:bg-green-50 hover:text-green-600 rounded-xl transition-all text-gray-400">
-                          <Phone className="w-5 h-5" />
-                        </a>
                       </div>
-                      <button className="flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-xl font-bold text-sm hover:bg-blue-600 transition-all shadow-lg shadow-gray-200">
-                        <Award className="w-4 h-4" />
-                        Évaluer
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          className="flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-xl font-bold text-sm hover:bg-blue-600 transition-all shadow-lg shadow-gray-200"
+                          onClick={() => openDetail(s)}
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                          Détail
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
               ))}
+              {/* Détail stagiaire (composant réutilisable) */}
+              {showDetail && (
+                <StagiaireDetail
+                  stagiaire={selected}
+                  loading={detailLoading}
+                  onClose={closeDetail}
+                />
+              )}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-24 text-center bg-white rounded-3xl border border-gray-100">

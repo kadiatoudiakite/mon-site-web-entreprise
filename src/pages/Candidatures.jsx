@@ -25,6 +25,15 @@ export default function Candidatures() {
   const API_URL = `${API_BASE}/api/entreprises/candidatures`;
   const token = localStorage.getItem('token');
 
+  const normalizeAssetPath = (filePath) => {
+    if (!filePath) return null;
+    let path = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (/^https?:\/\//i.test(path)) return path;
+    if (path.startsWith('uploads/')) return `${API_BASE}/${path}`;
+    if (path.startsWith('profiles/')) return `${API_BASE}/uploads/${path}`;
+    return `${API_BASE}/uploads/profiles/${path}`;
+  };
+
   useEffect(() => {
     fetchCandidatures();
   }, [offreId]);
@@ -184,7 +193,7 @@ export default function Candidatures() {
                    <div className="p-8 pb-0 flex items-start justify-between">
                       <div className="w-24 h-24 rounded-[2rem] bg-slate-100 border-4 border-white shadow-lg overflow-hidden group-hover:scale-105 transition-transform">
                         {c.photo ? (
-                          <img src={`${API_BASE}${c.photo}`} alt="" className="w-full h-full object-cover" />
+                          <img src={normalizeAssetPath(c.photo)} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-3xl font-black text-slate-300 bg-slate-50">{c.nom.charAt(0)}</div>
                         )}
@@ -259,7 +268,7 @@ export default function Candidatures() {
                 </button>
                 <div className="flex flex-col sm:flex-row items-center gap-8">
                    <div className="w-32 h-32 rounded-[2.5rem] bg-slate-800 border-4 border-slate-700 overflow-hidden shadow-2xl">
-                     {selectedCand.photo ? <img src={`${API_BASE}${selectedCand.photo}`} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-5xl font-black text-slate-600">{selectedCand.nom.charAt(0)}</div>}
+                     {selectedCand.photo ? <img src={normalizeAssetPath(selectedCand.photo)} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-5xl font-black text-slate-600">{selectedCand.nom.charAt(0)}</div>}
                    </div>
                    <div className="text-center sm:text-left">
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mb-3">
@@ -305,13 +314,13 @@ export default function Candidatures() {
                         <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6">Documents joints</h4>
                         <div className="space-y-3">
                           {selectedCand.cv_fichier && (
-                            <a href={`${API_BASE}${selectedCand.cv_fichier}`} target="_blank" className="flex items-center justify-between p-4 bg-blue-50 border border-blue-100 rounded-2xl hover:bg-blue-600 hover:text-white transition-all group">
+                            <a href={normalizeAssetPath(selectedCand.cv_fichier)} target="_blank" className="flex items-center justify-between p-4 bg-blue-50 border border-blue-100 rounded-2xl hover:bg-blue-600 hover:text-white transition-all group">
                                <div className="flex items-center gap-3"><FileText className="w-5 h-5 text-blue-600 group-hover:text-white" /><span className="font-black text-sm uppercase tracking-tight">Curriculum Vitae</span></div>
                                <FileDown className="w-5 h-5" />
                             </a>
                           )}
                           {selectedCand.lettre_motivation && selectedCand.lettre_motivation.length > 5 && (
-                            <a href={`${API_BASE}${selectedCand.lettre_motivation}`} target="_blank" className="flex items-center justify-between p-4 bg-emerald-50 border border-emerald-100 rounded-2xl hover:bg-emerald-600 hover:text-white transition-all group">
+                            <a href={normalizeAssetPath(selectedCand.lettre_motivation)} target="_blank" className="flex items-center justify-between p-4 bg-emerald-50 border border-emerald-100 rounded-2xl hover:bg-emerald-600 hover:text-white transition-all group">
                                <div className="flex items-center gap-3"><MessageSquare className="w-5 h-5 text-emerald-600 group-hover:text-white" /><span className="font-black text-sm uppercase tracking-tight">Lettre de Motivation</span></div>
                                <FileDown className="w-5 h-5" />
                             </a>
