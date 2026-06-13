@@ -9,7 +9,6 @@ const API_URL = "http://localhost:5000/api/entreprises";
 export default function CreateEntreprise() {
   const location = useLocation();
   const navigate = useNavigate();
-  
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
   const [domaineId, setDomaineId] = useState("");

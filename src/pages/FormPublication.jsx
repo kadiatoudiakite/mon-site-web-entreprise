@@ -26,16 +26,23 @@ export default function FormPublication() {
   const [dragActive, setDragActive] = useState(false);
 
   const getToken = () => localStorage.getItem('token');
-
+  
   const fetchDomains = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/publications/domaines', {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
+      const response = await fetch('http://localhost:5000/api/publications/domaines');
       const data = await response.json();
-      if (data.success) setDomains(data.data);
+
+      if (response.ok && data && data.success) {
+        setDomains(Array.isArray(data.data) ? data.data : []);
+      } else {
+        console.error('Erreur récupération domaines:', data);
+        toast.error(data.message || 'Impossible de charger les domaines');
+        setDomains([]);
+      }
     } catch (error) {
       console.error('Erreur domaines:', error);
+      toast.error('Erreur réseau lors de la récupération des domaines');
+      setDomains([]);
     }
   };
 

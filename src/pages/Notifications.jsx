@@ -26,6 +26,18 @@ export default function Notifications() {
   const [filter, setFilter] = useState('all');
   const token = localStorage.getItem('token');
 
+  // Decode simple JWT payload (no validation) to get user id/role
+  const parseJwt = (t) => {
+    try {
+      const payload = t.split('.')[1];
+      const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+      return JSON.parse(decodeURIComponent(escape(decoded)));
+    } catch (e) { return null; }
+  };
+  const jwtPayload = token ? parseJwt(token) : null;
+  const currentUserId = jwtPayload?.id || jwtPayload?.userId || jwtPayload?.sub || null;
+  const currentUserRole = jwtPayload?.role || jwtPayload?.user?.role || null;
+
   const markAllAsRead = useCallback(async (isSilent = false) => {
     try {
       const res = await fetch('http://localhost:5000/api/notifications/marquer-tout-lu', {
@@ -51,10 +63,25 @@ export default function Notifications() {
         if (isSilent && data.data.length > notifications.length) {
           toast.success('Nouvelle alerte reçue', { icon: '🔔' });
         }
-        setNotifications(data.data);
+        // Filtrage côté client :
+        // - Pour une entreprise, ne pas afficher les notifications de type 'offre'
+        // - Éviter d'afficher les notifications créées par le même utilisateur (si info dispo)
+        const filtered = data.data.filter(n => {
+          // remove offres for companies
+          if (currentUserRole === 'entreprise' && n.type === 'offre') return false;
+
+          // if the notification contains creator info, hide if same actor
+          if (n.created_by_type && n.created_by_id && String(n.created_by_id) === String(currentUserId)) return false;
+          if (n.created_by && n.created_by === 'etudiant' && n.id_etudiant && String(n.id_etudiant) === String(currentUserId)) return false;
+          if (n.created_by && n.created_by === 'entreprise' && n.id_entreprise && String(n.id_entreprise) === String(currentUserId)) return false;
+
+          return true;
+        });
+
+        setNotifications(filtered);
         
         // MARQUAGE AUTOMATIQUE DÈS L'OUVERTURE
-        if (!isSilent && data.data.some(n => n.statut === 'non_lu')) {
+        if (!isSilent && filtered.some(n => n.statut === 'non_lu')) {
           markAllAsRead(true);
         }
       }

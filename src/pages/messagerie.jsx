@@ -17,6 +17,7 @@ export default function MessagerieEntreprise() {
   const [activeTab, setActiveTab] = useState('chats'); // 'chats' or 'contacts'
 
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
 
@@ -52,8 +53,8 @@ export default function MessagerieEntreprise() {
       });
       const data = await res.json();
       
-      // Only update if messages length changed to avoid jitter
-      if (data.length !== messages.length) {
+      // Only update if data actually changed to avoid re-renders
+      if (JSON.stringify(data) !== JSON.stringify(messages)) {
         setMessages(data);
       }
     } catch (error) {
@@ -64,10 +65,10 @@ export default function MessagerieEntreprise() {
   useEffect(() => {
     fetchData();
     
-    // Polling every 5 seconds
+    // Polling every 10 seconds (reduced from 5s for stability)
     const interval = setInterval(() => {
       fetchData(false);
-    }, 5000);
+    }, 10000);
     
     return () => clearInterval(interval);
   }, []);
@@ -77,16 +78,30 @@ export default function MessagerieEntreprise() {
       fetchMessages(selectedConv.id);
       markMessagesAsRead(selectedConv.id);
       
+      // Toujours descendre en bas quand on ouvre une nouvelle conversation
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      }, 100);
+      
       const msgInterval = setInterval(() => {
         fetchMessages(selectedConv.id);
-      }, 3000);
+      }, 5000); // Reduced from 3s for stability
       
       return () => clearInterval(msgInterval);
     }
   }, [selectedConv]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scroll intelligent : ne descend que si l'utilisateur est déjà vers le bas
+    const container = messagesContainerRef.current;
+    if (container) {
+      const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
+      if (isNearBottom) {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    }
   }, [messages]);
 
   const markMessagesAsRead = async (conversation_id) => {
@@ -139,6 +154,10 @@ export default function MessagerieEntreprise() {
     };
     setMessages((prev) => [...prev, tempMessage]);
     setNewMessage('');
+    
+    // Forcer le scroll en bas quand on envoie un message
+    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+
     try {
       await fetch(`${API_BASE}/api/messagerie/message`, {
         method: 'POST',
@@ -229,26 +248,26 @@ export default function MessagerieEntreprise() {
             </div>
           </div>
 
-          <div className="bg-white rounded-[2.5rem] shadow-2xl shadow-gray-200/40 border border-gray-50 overflow-hidden h-[calc(100vh-220px)] flex">
+          <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden h-[calc(100vh-220px)] flex">
             {/* List Sidebar */}
-            <div className="w-96 border-r border-gray-100 flex flex-col bg-gray-50/30">
-              <div className="p-6">
+            <div className="w-80 border-r border-gray-100 flex flex-col bg-gray-50">
+              <div className="p-4">
                 <div className="relative">
-                  <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                  <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <input
                     type="text"
                     placeholder="Rechercher..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 bg-white border-none shadow-sm rounded-2xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm font-medium"
+                    className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
                   />
                 </div>
               </div>
 
               <div className="flex-1 overflow-y-auto px-2">
                 {loading && conversations.length === 0 ? (
-                  <div className="flex justify-center py-10">
-                    <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+                  <div className="flex justify-center py-8">
+                    <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
                   </div>
                 ) : (
                   activeTab === 'chats' ? (
@@ -257,38 +276,38 @@ export default function MessagerieEntreprise() {
                         <div
                           key={conv.id}
                           onClick={() => setSelectedConv(conv)}
-                          className={`p-5 mb-2 rounded-[2rem] cursor-pointer transition-all flex items-center gap-4 ${selectedConv?.id === conv.id ? 'bg-white shadow-xl shadow-gray-200/50 scale-[1.02]' : 'hover:bg-white/50'}`}
+                          className={`p-3 mb-1 rounded-xl cursor-pointer transition-all flex items-center gap-3 ${selectedConv?.id === conv.id ? 'bg-indigo-50 border border-indigo-200' : 'hover:bg-gray-100'}`}
                         >
-                          <div className="w-12 h-12 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 font-black text-lg">
+                          <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-semibold text-sm">
                             {(conv.counterpart_name || 'U').charAt(0)}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-start mb-0.5">
-                              <h3 className="font-bold text-gray-900 truncate">{conv.counterpart_name}</h3>
-                              <span className="text-[10px] font-bold text-gray-400 whitespace-nowrap ml-2">
+                              <h3 className="font-semibold text-gray-900 truncate text-sm">{conv.counterpart_name}</h3>
+                              <span className="text-[10px] text-gray-400 whitespace-nowrap ml-2">
                                 {formatMessageDate(conv.lastMessageAt)}
                               </span>
                             </div>
-                            <p className={`text-xs truncate font-medium ${conv.unread > 0 ? 'text-indigo-600 font-bold' : 'text-gray-500'}`}>
+                            <p className={`text-xs truncate ${conv.unread > 0 ? 'text-indigo-600 font-semibold' : 'text-gray-500'}`}>
                               {conv.lastMessage || "Nouvelle discussion"}
                             </p>
                           </div>
                           {conv.unread > 0 && (
-                            <div className="w-5 h-5 bg-indigo-600 rounded-full flex items-center justify-center text-[10px] text-white font-bold animate-pulse">
+                            <div className="w-5 h-5 bg-indigo-600 rounded-full flex items-center justify-center text-[10px] text-white font-semibold">
                               {conv.unread}
                             </div>
                           )}
                         </div>
                       ))
                     ) : (
-                      <div className="p-10 text-center">
-                        <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-4">📭</div>
-                        <p className="text-gray-400 font-bold text-sm mb-4">Aucune discussion en cours.</p>
+                      <div className="p-8 text-center">
+                        <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center text-xl mx-auto mb-3">�</div>
+                        <p className="text-gray-500 text-sm mb-3">Aucune discussion en cours.</p>
                         <button 
                           onClick={() => setActiveTab('contacts')}
-                          className="text-indigo-600 font-black text-xs uppercase tracking-widest hover:underline"
+                          className="text-indigo-600 font-semibold text-sm hover:underline"
                         >
-                          Démarrer une conversation →
+                          Démarrer une conversation
                         </button>
                       </div>
                     )
@@ -297,15 +316,15 @@ export default function MessagerieEntreprise() {
                       <div
                         key={contact.id}
                         onClick={() => startConversation(contact.id)}
-                        className="p-5 mb-2 rounded-[2rem] cursor-pointer transition-all hover:bg-white flex items-center gap-4 border border-transparent hover:border-indigo-50"
+                        className="p-3 mb-1 rounded-xl cursor-pointer transition-all hover:bg-gray-100 flex items-center gap-3"
                       >
-                        <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center text-gray-400 font-black text-lg">
+                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-semibold text-sm">
                           {(contact.name || 'U').charAt(0)}
                         </div>
                         <div>
-                          <h3 className="font-bold text-gray-900">{contact.name}</h3>
-                          <p className="text-[10px] text-green-500 font-bold uppercase tracking-widest flex items-center gap-2 mt-1">
-                            <span className="w-2 h-2 bg-green-500 rounded-full" />
+                          <h3 className="font-semibold text-gray-900 text-sm">{contact.name}</h3>
+                          <p className="text-[10px] text-green-600 font-semibold flex items-center gap-1 mt-0.5">
+                            <span className="w-1.5 h-1.5 bg-green-600 rounded-full" />
                             Administrateur
                           </p>
                         </div>
@@ -320,41 +339,39 @@ export default function MessagerieEntreprise() {
             <div className="flex-1 flex flex-col bg-white">
               {selectedConv ? (
                 <>
-                  <div className="px-8 py-5 border-b border-gray-50 flex items-center justify-between bg-white/80 backdrop-blur-md sticky top-0 z-10">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white font-black text-lg">
-                        {(selectedConv.counterpart_name || 'U').charAt(0)}
-                      </div>
-                      <div>
-                        <h2 className="font-black text-gray-900 text-lg tracking-tight">{selectedConv.counterpart_name}</h2>
-                        <div className="flex items-center gap-2 text-[10px] font-black text-green-500 uppercase tracking-widest mt-1">
-                          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-sm shadow-green-200" />
-                          En ligne
-                        </div>
+                  <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-3 bg-white sticky top-0 z-10">
+                    <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-semibold text-sm">
+                      {(selectedConv.counterpart_name || 'U').charAt(0)}
+                    </div>
+                    <div>
+                      <h2 className="font-semibold text-gray-900">{selectedConv.counterpart_name}</h2>
+                      <div className="flex items-center gap-1.5 text-[10px] text-green-600 font-semibold mt-0.5">
+                        <span className="w-1.5 h-1.5 bg-green-600 rounded-full" />
+                        En ligne
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-gray-50/20">
+                  <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50" ref={messagesContainerRef}>
                     {messages.map((msg) => {
                       const isMe = msg.expediteur_type === 'ENTREPRISE';
                       return (
                         <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[75%] px-6 py-4 rounded-[2.5rem] shadow-sm text-sm font-semibold leading-relaxed ${isMe ? 'bg-indigo-600 text-white rounded-br-none shadow-indigo-100' : 'bg-white text-gray-700 border border-gray-100 rounded-bl-none'}`}>
+                          <div className={`max-w-[70%] px-4 py-3 rounded-2xl text-sm leading-relaxed ${isMe ? 'bg-indigo-600 text-white rounded-br-md' : 'bg-white text-gray-700 border border-gray-200 rounded-bl-md'}`}>
                             {msg.contenu && <p>{msg.contenu}</p>}
                             {msg.fichier && (
-                              <div className={msg.contenu ? 'mt-4' : ''}>
+                              <div className={msg.contenu ? 'mt-2' : ''}>
                                 {msg.fichier.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
-                                  <img src={`${API_BASE}${msg.fichier}`} alt="attachment" className="rounded-3xl max-w-full shadow-2xl border-4 border-white/10" />
+                                  <img src={`${API_BASE}${msg.fichier}`} alt="attachment" className="rounded-xl max-w-full" />
                                 ) : (
-                                  <a href={`${API_BASE}${msg.fichier}`} target="_blank" rel="noreferrer" className={`flex items-center gap-3 p-3 rounded-2xl border ${isMe ? 'bg-white/10 border-white/20 text-white' : 'bg-gray-50 border-gray-100 text-indigo-600'}`}>
-                                    <PaperClipIcon className="w-5 h-5" />
-                                    <span className="font-bold text-xs truncate">{msg.fichier.split('/').pop()}</span>
+                                  <a href={`${API_BASE}${msg.fichier}`} target="_blank" rel="noreferrer" className={`flex items-center gap-2 p-2 rounded-lg border ${isMe ? 'bg-white/10 border-white/20 text-white' : 'bg-gray-100 border-gray-200 text-indigo-600'}`}>
+                                    <PaperClipIcon className="w-4 h-4" />
+                                    <span className="font-medium text-xs truncate">{msg.fichier.split('/').pop()}</span>
                                   </a>
                                 )}
                               </div>
                             )}
-                            <div className={`text-[10px] mt-2 font-black opacity-60 text-right ${isMe ? 'text-indigo-100' : 'text-gray-400'}`}>
+                            <div className={`text-[10px] mt-1 opacity-60 text-right ${isMe ? 'text-indigo-100' : 'text-gray-400'}`}>
                               {formatMessageDate(msg.created_at)}
                             </div>
                           </div>
@@ -364,14 +381,14 @@ export default function MessagerieEntreprise() {
                     <div ref={messagesEndRef} />
                   </div>
 
-                  <div className="p-6 border-t border-gray-50">
-                    <div className="flex items-center gap-3 bg-gray-50 rounded-[1.5rem] p-2 border border-gray-100 focus-within:ring-2 focus-within:ring-indigo-500 transition-all">
-                      <div className="flex gap-1 pl-1">
-                        <button onClick={() => imageInputRef.current?.click()} className="p-3 hover:bg-white hover:shadow-sm rounded-xl text-gray-400 hover:text-indigo-600 transition-all">
-                          <PhotoIcon className="w-6 h-6" />
+                  <div className="p-4 border-t border-gray-100 bg-white">
+                    <div className="flex items-center gap-2 bg-gray-50 rounded-xl p-2 border border-gray-200">
+                      <div className="flex gap-1">
+                        <button onClick={() => imageInputRef.current?.click()} className="p-2 hover:bg-gray-200 rounded-lg text-gray-500 hover:text-indigo-600 transition-colors">
+                          <PhotoIcon className="w-5 h-5" />
                         </button>
-                        <button onClick={() => fileInputRef.current?.click()} className="p-3 hover:bg-white hover:shadow-sm rounded-xl text-gray-400 hover:text-indigo-600 transition-all">
-                          <PaperClipIcon className="w-6 h-6" />
+                        <button onClick={() => fileInputRef.current?.click()} className="p-2 hover:bg-gray-200 rounded-lg text-gray-500 hover:text-indigo-600 transition-colors">
+                          <PaperClipIcon className="w-5 h-5" />
                         </button>
                       </div>
                       <input
@@ -380,22 +397,22 @@ export default function MessagerieEntreprise() {
                         onChange={(e) => setNewMessage(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendMessage())}
                         placeholder="Écrivez votre message..."
-                        className="flex-1 bg-transparent border-none focus:ring-0 text-sm font-bold placeholder-gray-400"
+                        className="flex-1 bg-transparent border-none focus:ring-0 text-sm placeholder-gray-400"
                       />
-                      <button onClick={sendMessage} disabled={!newMessage.trim() || sending} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white p-4 rounded-2xl shadow-xl shadow-indigo-200 transition-all">
-                        <PaperAirplaneIcon className="w-6 h-6" />
+                      <button onClick={sendMessage} disabled={!newMessage.trim() || sending} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white p-2 rounded-lg transition-colors">
+                        <PaperAirplaneIcon className="w-5 h-5" />
                       </button>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="flex-1 flex flex-col items-center justify-center text-center p-10">
-                  <div className="w-24 h-24 bg-indigo-50 rounded-[2.5rem] flex items-center justify-center text-4xl mb-6">💬</div>
-                  <h3 className="text-3xl font-black text-gray-900 tracking-tight">Vos Messages</h3>
-                  <p className="text-gray-500 font-bold mt-2 max-w-sm leading-relaxed">Sélectionnez une discussion ou parcourez l'annuaire des administrateurs pour commencer à échanger.</p>
+                <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+                  <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center text-2xl mb-4">💬</div>
+                  <h3 className="text-xl font-semibold text-gray-900">Vos Messages</h3>
+                  <p className="text-gray-500 text-sm mt-2 max-w-xs">Sélectionnez une discussion ou parcourez l'annuaire des administrateurs pour commencer à échanger.</p>
                   <button 
                     onClick={() => setActiveTab('contacts')}
-                    className="mt-8 px-8 py-4 bg-indigo-600 text-white font-black rounded-2xl shadow-xl shadow-indigo-100 hover:translate-y-[-2px] transition-all"
+                    className="mt-6 px-6 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors"
                   >
                     Ouvrir l'annuaire
                   </button>
